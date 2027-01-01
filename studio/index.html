@@ -35,14 +35,14 @@ input[type=range]{width:100%;accent-color:#edbb00}output{text-align:right;font-v
 const $=id=>document.getElementById(id);
 const defs=[['Rhythm',[['bpm','Tempo (BPM)',50,180,1,120],['half','Bops per beat',0.5,2,0.5,1]]],
 ['Head (rotation only, neck frozen)',[['rot','Head rotation',0,100,1,60],['size','Head size',60,160,1,100]]],
-['Body',[['bud','Body shrink up and down',0,100,1,40],['bsw','Body rotate side to side',0,100,1,35]]],
+['Body',[['bud','Body shrink up and down',0,100,1,40],['bsw','Body tilt: how far',0,100,1,35],['tsp','Body tilt: speed',0,100,1,30]]],
 ['Shakes',[['tt','TikTok shake',0,100,1,0],['fl','Float shake',0,100,1,0]]],
 ['Arm',[['arm','Arm swing',0,100,1,55],['every','Beats per swing',1,8,1,4],['delay','Arm delay',0,100,1,25]]]];
 const P={},inputs={};
 for(const[g,list]of defs){const h=document.createElement('h3');h.textContent=g;$('sliders').append(h);
  for(const[k,n,a,b,s,v]of list){const l=document.createElement('label');l.innerHTML=`<span>${n}</span><input type="range" min="${a}" max="${b}" step="${s}" value="${v}"><output>${v}</output>`;
  const i=l.children[1],o=l.children[2];P[k]=v;inputs[k]=v=>{i.value=v;P[k]=+v;o.value=v};i.oninput=()=>inputs[k](i.value);$('sliders').append(l)}}
-const base={bud:40,bsw:35,bpm:120,half:1,rot:60,size:100,tt:0,fl:0,arm:55,every:4,delay:25};
+const base={bud:40,bsw:35,tsp:30,bpm:120,half:1,rot:60,size:100,tt:0,fl:0,arm:55,every:4,delay:25};
 const presets={'Like the video':base,Chill:{...base,bpm:90,rot:45,fl:40,arm:35},Hype:{...base,bpm:140,rot:80,tt:60,arm:85,every:2}};
 for(const n in presets){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{for(const k in presets[n])inputs[k](presets[n][k])};$('presets').append(b)}
 for(const[n,v]of [['White','#fff'],['Blaugrana','linear-gradient(135deg,#004d98,#a50044)'],['Gold','#edbb00'],['Night','radial-gradient(circle,#343a72,#090a16)'],['Green screen','#00b140']]){const b=document.createElement('button');b.textContent=n;b.onclick=()=>$('stage').style.background=v;$('bgs').append(b)}
@@ -67,7 +67,7 @@ function frame(){
  const x=swing*30+Math.sin(w)*F*20;
  const y=Math.max(-(z-1)*180,env*12+Math.sin(w*2)*F*10);
  const Q=P.bud/100*0.07*(1+Math.cos((phase-.12)*2*Math.PI))/2,RA=P.bsw/100*0.08;
- const tilt=RA*Math.tanh(1.6*Math.sin(phase*Math.PI/2))/Math.tanh(1.6);
+ const tilt=RA*Math.sin(phase/beatsAt()*P.tsp/100*2*Math.PI);
  // pivot at the bottom middle; a hair bigger while rocking so the bottom corners never lift into view
  const over=1+RA*.55;
  g.translate(540,1080+RA*330);g.rotate(tilt);g.scale(over*(1+Q*.3),over*(1-Q));g.translate(-540,-1080);
