@@ -52,10 +52,11 @@ for(const[g,list]of defs){const h=document.createElement('h3');h.textContent=g;$
 const base={bud:40,bsw:35,tsp:30,bpm:120,half:1,rot:60,size:100,tt:0,fl:0,arm:55,every:4,delay:25};
 const presets={'Like the video':base,Chill:{...base,bpm:90,rot:45,fl:40,arm:35},Hype:{...base,bpm:140,rot:80,tt:60,arm:85,every:2}};
 for(const n in presets){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{for(const k in presets[n])inputs[k](presets[n][k])};$('presets').append(b)}
-for(const[n,v]of [['White','#fff'],['Blaugrana','linear-gradient(135deg,#004d98,#a50044)'],['Gold','#edbb00'],['Night','radial-gradient(circle,#343a72,#090a16)'],['Green screen','#00b140']]){const b=document.createElement('button');b.textContent=n;b.onclick=()=>$('stage').style.background=v;$('bgs').append(b)}
+for(const[n,v]of [['White','#fff'],['Blaugrana','linear-gradient(135deg,#004d98,#a50044)'],['Gold','#edbb00'],['Night','radial-gradient(circle,#343a72,#090a16)'],['Green screen','#00b140']]){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{plainBg=true;$('stage').style.background=v};$('bgs').append(b)}
+{const b=document.createElement('button');b.textContent='My photo';b.onclick=()=>{plainBg=false;$('stage').style.background='#fff'};$('bgs').prepend(b)}
 
 const cv=$('c'),g=cv.getContext('2d');
-let phase=0,last=null,playing=true,showOrig=false,img={};
+let phase=0,last=null,playing=true,showOrig=false,img={},plainBg=false;
 const pulse=ph=>Math.pow((Math.cos(ph*2*Math.PI)+1)/2,1.4);
 function part(im,px,py,ang,dx,dy){g.save();g.translate(px+dx,py+dy);g.rotate(ang);g.translate(-px,-py);g.drawImage(im,0,0,1080,1080);g.restore()}
 const view={z:1,x:0,y:0};
@@ -65,6 +66,7 @@ function frame(){
  if(edit){drawEdit();return}
  const s=cv.width/1080;g.setTransform(s,0,0,s,0,0);g.clearRect(0,0,1080,1080);baseT(s);
  if(showOrig){g.drawImage(img.orig,0,0,1080,1080);return}
+  if(img.bg&&!plainBg)g.drawImage(img.bg,0,0,1080,1080);
  // body and neck are drawn untouched; the head only ever tips down over the neck
  const d=pulse(phase),T=P.tt/100,F=P.fl/100;
  // TikTok shake: one smooth zoom punch and damped swing per beat, alternating sides. Float: slow, even drift.
@@ -315,7 +317,11 @@ function setGreen(on){
 $('green').onclick=()=>setGreen(!green);
 $('tol').onchange=()=>{custom.outline=null;make()};
 $('outline').onclick=()=>{startEdit(custom.photo);edit.i=6;drawEdit()};
-function build(){custom={photo:edit.photo,pts:edit.pts,outline:null,mask:edit.mask||null};endEdit();$('savebtn').hidden=false;setGreen(true);phase=0;showOrig=false;$('orig').classList.remove('on');playing=true;$('play').textContent='Pause';$('stage').scrollIntoView({block:'nearest'})}
+function build(){plainBg=false;custom={photo:edit.photo,pts:edit.pts,outline:null,mask:edit.mask||null};endEdit();$('savebtn').hidden=false;setGreen(true);phase=0;showOrig=false;$('orig').classList.remove('on');playing=true;$('play').textContent='Pause';$('stage').scrollIntoView({block:'nearest'})}
+// the entered photo with the person painted out (and any empty margins filled in)
+function plate(photo,cut){const t=mk(),tx=t.getContext('2d',{willReadFrequently:true});for(let a=0;a<8;a++)tx.drawImage(cut,Math.cos(a*Math.PI/4)*10,Math.sin(a*Math.PI/4)*10);tx.drawImage(cut,0,0);
+ const d=tx.getImageData(0,0,1080,1080).data,c=mk(),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(photo,0,0);const id=x.getImageData(0,0,1080,1080),hole=new Uint8Array(1080*1080);
+ for(let i=0;i<hole.length;i++)hole[i]=d[i*4+3]>10||id.data[i*4+3]<250?1:0;inpaint(id.data,hole);x.putImageData(id,0,0);free(t);return c}
 async function make(){
  const job=custom,turn=++makeNo;if(green&&!job.mask&&!job.outline)layersFrom(job,job.photo,false);
  const photo=green?await cutBg(job.photo):job.photo;if(job!==custom||turn!==makeNo)return;
@@ -330,8 +336,8 @@ function layersFrom(job,photo,isCut){
  trace(mx,pts.head);mx.fill();mx.stroke();
  const md=mx.getImageData(0,0,1080,1080).data,hole=new Uint8Array(1080*1080);for(let i=0;i<hole.length;i++)hole[i]=md[i*4+3]>20;
  const b=mk(),bx=b.getContext('2d',{willReadFrequently:true});bx.drawImage(photo,0,0);const id=bx.getImageData(0,0,1080,1080);inpaint(id.data,hole);if(isCut)for(let i=0;i<hole.length;i++)if(hole[i])id.data[i*4+3]=id.data[i*4+3]>140?255:0;bx.putImageData(id,0,0);
- if(img.body&&img.body!==demo.body)free(img.body,img.head,img.arm,img.arm2);free(m);
- img={orig:photo,body:b,head:cutout(photo,pts.head),arm:hasArm?cutout(photo,pts.arm):null,arm2:has2?cutout(photo,pts.arm2):null};
+ if(img.body&&img.body!==demo.body)free(img.body,img.head,img.arm,img.arm2);if(img.bg)free(img.bg);free(m);
+ img={orig:photo,body:b,head:cutout(photo,pts.head),arm:hasArm?cutout(photo,pts.arm):null,arm2:has2?cutout(photo,pts.arm2):null,bg:isCut?plate(job.photo,photo):null};
  piv.head=pts.neck[0];if(hasArm)piv.arm=pts.elbow[0];if(has2)piv.arm2=pts.elbow2[0]}
 $('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f),i=new Image();
  i.onload=()=>{const c=mk(),s=Math.min(1080/i.naturalWidth,1080/i.naturalHeight),w=i.naturalWidth*s,h=i.naturalHeight*s;c.getContext('2d').drawImage(i,(1080-w)/2,(1080-h)/2,w,h);URL.revokeObjectURL(url);startEdit(c)};
@@ -379,7 +385,7 @@ addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent)
 const ask=(op,payload)=>new Promise((ok,no)=>{if(parent===window){no(new Error('no account'));return}const id=++rid;pending[id]=[ok,no];parent.postMessage({type:'hb-request',id,op,payload},location.origin);setTimeout(()=>{if(pending[id]){delete pending[id];no(new Error('timeout'))}},30000)});
 $('savebtn').onclick=async()=>{if(!custom)return;try{await ask('save',{photo:custom.photo.toDataURL('image/jpeg',.9),pts:custom.pts,outline:custom.outline});
  $('savebtn').hidden=true;$('status').textContent='Saved to your account.'}catch(e){$('status').textContent='Could not save it. Check your connection and try again.'}};
-function loadSaved(rec){const i=new Image();i.onload=()=>{const c=mk();c.getContext('2d').drawImage(i,0,0);endEdit();closeLib();custom={photo:c,pts:rec.pts,outline:rec.outline,mask:null};setGreen(true);document.body.classList.add('hasphoto');$('savebtn').hidden=true;playing=true;$('play').textContent='Pause'};i.src=rec.photo}
+function loadSaved(rec){plainBg=false;const i=new Image();i.onload=()=>{const c=mk();c.getContext('2d').drawImage(i,0,0);endEdit();closeLib();custom={photo:c,pts:rec.pts,outline:rec.outline,mask:null};setGreen(true);document.body.classList.add('hasphoto');$('savebtn').hidden=true;playing=true;$('play').textContent='Pause'};i.src=rec.photo}
 function tile(label,src,onTap){const t=document.createElement('button');t.className='tile';const m=document.createElement('canvas');m.width=m.height=200;m.getContext('2d').drawImage(src,0,0,200,200);
  const s=document.createElement('span');s.textContent=label;t.append(m,s);t.onclick=onTap;return t}
 async function openLib(){endEdit();const G=$('grid');G.textContent='';$('lib').hidden=false;
