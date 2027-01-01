@@ -19,6 +19,7 @@ body.marking #stageWrap>:not(#stage):not(#wiz):not(#status){display:none!importa
 #wiz button{font-size:19px;font-weight:700;padding:17px 8px;border-radius:14px}#wiz button:disabled{opacity:.4}
 #next{grid-column:1/-1;order:-1;background:#00e676;border-color:#00e676;color:#06210f}#auto,#more,#cancel,#skip{grid-column:1/-1}#back:disabled{display:none}
 #back:disabled~#undo{grid-column:1/-1}#msg{font-size:18px;line-height:1.45}
+input[type=range]{touch-action:pan-y;height:38px;cursor:pointer}
 </style></head><body><main><section id="lib" hidden style="flex:1 1 100%"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Photo library</h3><button id="libclose">Close</button></div>
 <div class="row" style="justify-content:flex-start"><label for="file" style="display:inline-block;margin:0;background:#a50044;border:1px solid #edbb00;border-radius:9px;padding:9px 13px">Upload my own photo</label><input id="file" type="file" accept="image/*" hidden></div>
 <div id="grid"></div></section>
@@ -55,6 +56,14 @@ for(const n in presets){const b=document.createElement('button');b.textContent=n
 for(const[n,v]of [['White','#fff'],['Blaugrana','linear-gradient(135deg,#004d98,#a50044)'],['Gold','#edbb00'],['Night','radial-gradient(circle,#343a72,#090a16)'],['Green screen','#00b140']]){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{plainBg=true;$('stage').style.background=v};$('bgs').append(b)}
 {const b=document.createElement('button');b.textContent='My photo';b.onclick=()=>{plainBg=false;$('stage').style.background='#fff'};$('bgs').prepend(b)}
 
+// sliders follow your finger when dragged (iPhones often only register taps); up and down still scrolls
+{let s=null;const put=(x)=>{const{el}=s,r=el.getBoundingClientRect(),a=+el.min,b=+el.max,st=+el.step||1,t=28;
+  const f=Math.max(0,Math.min(1,(x-r.left-t/2)/(r.width-t))),v=String(+(a+Math.round(f*(b-a)/st)*st).toFixed(4));
+  if(el.value!==v){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}};
+ addEventListener('pointerdown',e=>{const el=e.target;if(el.type==='range')s={el,id:e.pointerId,x:e.clientX,y:e.clientY,on:false,was:el.value}});
+ addEventListener('pointermove',e=>{if(!s||e.pointerId!==s.id)return;if(!s.on){if(Math.abs(e.clientX-s.x)<4||Math.abs(e.clientX-s.x)<Math.abs(e.clientY-s.y))return;s.on=true;try{s.el.setPointerCapture(s.id)}catch{}}put(e.clientX)});
+ addEventListener('pointerup',e=>{if(!s||e.pointerId!==s.id)return;if(s.on){put(e.clientX);s.el.dispatchEvent(new Event('change',{bubbles:true}))}s=null});
+ addEventListener('pointercancel',()=>{s=null})}
 const cv=$('c'),g=cv.getContext('2d');
 let phase=0,last=null,playing=true,showOrig=false,img={},plainBg=false;
 const pulse=ph=>Math.pow((Math.cos(ph*2*Math.PI)+1)/2,1.4);
