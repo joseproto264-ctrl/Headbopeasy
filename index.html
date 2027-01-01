@@ -20,12 +20,15 @@ code{display:block;word-break:break-all;user-select:all;background:#0b0c1a;paddi
 li{margin:4px 0}
 a.follow{display:block;text-align:center;font-size:23px;font-weight:800;line-height:1.3;color:#14142a;background:#edbb00;padding:12px}
 #gate a.follow{border-radius:12px;max-width:420px;margin:0 auto 12px}
+.online{text-align:center;font-weight:700;padding:6px;color:#00e676}
 </style></head><body>
 <a class="follow" href="https://www.tiktok.com/@biggiejai0" target="_blank" rel="noopener">Follow @biggiejai0 on TikTok</a>
+<div class="online" hidden></div>
 <header><b id="who">Headbop Studio</b><button id="tipbtn" class="main">Tip me</button><button id="out">Log out</button></header>
 <iframe id="studio" allow="web-share" title="Headbop Studio"></iframe>
 
 <div id="gate" class="over" hidden><form id="form" class="card">
+ <div class="online" hidden></div>
  <a class="follow" href="https://www.tiktok.com/@biggiejai0" target="_blank" rel="noopener">Follow @biggiejai0 on TikTok</a>
  <h2>Headbop Studio</h2>
  <div class="tabs"><button type="button" id="tabUp" class="on">Sign up</button><button type="button" id="tabIn">Log in</button></div>
@@ -98,5 +101,10 @@ $('tipform').onsubmit=async e=>{e.preventDefault();
   try{await api('tip',{coin:$('coin').value,txid:$('txid').value});$('txid').value='';$('tipmsg').textContent='Thanks! You’ll show on the board once I check it.'}
   catch(x){$('tipmsg').textContent=x.message}};
 
+// live visitor count, checked every 30 seconds while the page is on screen
+const visitor=Math.random().toString(36).slice(2,12)+Date.now().toString(36);
+async function online(){if(document.hidden)return;try{const n=await api('online',{id:visitor});
+  for(const el of document.querySelectorAll('.online')){el.textContent='🟢 '+n+(n===1?' person':' people')+' here right now';el.hidden=false}}catch{}}
+online();setInterval(online,30000);document.addEventListener('visibilitychange',online);
 (async()=>{token=mem.get();if(!token)return showGate();try{enter(await api('me'))}catch{showGate()}})();
 </script></body></html>

@@ -40,6 +40,14 @@ const COINS = ['Bitcoin', 'Litecoin', 'Solana'];
 const MAX_SAVES = 10;
 
 const ops = {
+  // who is on the site: every open page checks in, and counts for 70 seconds
+  async online(b) {
+    const id = String(b.id || ''), now = Date.now();
+    if (!/^[a-z0-9]{8,32}$/.test(id)) fail('Unknown request.');
+    await db('ZADD', 'online', now, id);
+    await db('ZREMRANGEBYSCORE', 'online', '-inf', now - 70000);
+    return Number(await db('ZCARD', 'online'));
+  },
   async signup(b, ip) {
     const name = String(b.name || '').trim().slice(0, 40);
     const user = String(b.username || '').trim().toLowerCase();
@@ -116,7 +124,7 @@ const ops = {
     return true;
   }
 };
-const OPEN = ['signup', 'login', 'board'];
+const OPEN = ['signup', 'login', 'board', 'online'];
 const OWNER = ['pending', 'decide'];
 
 module.exports = async (req, res) => {
