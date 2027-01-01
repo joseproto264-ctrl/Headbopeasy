@@ -1,7 +1,9 @@
 // Accounts, saved headbops, tips. Needs a Redis database (Upstash) connected in Vercel.
 const crypto = require('crypto');
-const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+// also works if Vercel added a prefix to the variable names (e.g. STORAGE_KV_REST_API_URL)
+const env = (...ends) => { for (const e of ends) { const k = Object.keys(process.env).find(n => n.endsWith(e)); if (k) return process.env[k]; } };
+const URL_ = env('KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL');
+const TOKEN = env('KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN');
 
 async function db(...cmd) {
   const r = await fetch(URL_, { method: 'POST', headers: { Authorization: 'Bearer ' + TOKEN }, body: JSON.stringify(cmd) });
