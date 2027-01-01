@@ -163,7 +163,7 @@ let taps=[];$('tap').onclick=()=>{const t=performance.now();if(taps.length&&t-ta
 if(matchMedia('(prefers-reduced-motion: reduce)').matches){playing=false;$('play').textContent='Play'}
 // ---- use your own photo: guided marking ----
 const STEPS=[
- {k:'head',min:3,t:'STEP 1 of 6 · HEAD: tap dots all around the head, hair and chin included. Then press Next.'},
+ {k:'head',min:3,t:'STEP 1 of 6 · HEAD: tap dots all around the head, hair and chin included. Do NOT include the neck: pass just under the chin. Then press Next.'},
  {k:'neck',min:1,one:true,t:'STEP 2 of 6 · TURNING POINT: tap ONE dot just under the chin, in the middle of the neck. The head turns around this dot, like it is pinned there. Then press Next.'},
  {k:'arm',min:0,t:'STEP 3 of 6 · ARM 1: tap dots all around one arm and its hand, then press Next. No arm moving? Press Skip arms.'},
  {k:'elbow',min:1,one:true,t:'STEP 4 of 6 · ELBOW 1: tap ONE dot on that elbow. The arm swings around this dot. Then press Next.'},
