@@ -1,11 +1,24 @@
-// Accounts, saved headbops, tips. Needs a Redis database (Upstash) connected in Vercel.
+// Accounts, saved headbops, tips. Needs a Redis database connected in Vercel (REDIS_URL or Upstash).
 const crypto = require('crypto');
 // also works if Vercel added a prefix to the variable names (e.g. STORAGE_KV_REST_API_URL)
 const env = (...ends) => { for (const e of ends) { const k = Object.keys(process.env).find(n => n.endsWith(e)); if (k) return process.env[k]; } };
 const URL_ = env('KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL');
 const TOKEN = env('KV_REST_API_TOKEN', 'UPSTASH_REDIS_REST_TOKEN');
 
+// A plain REDIS_URL connection string also works (the "Redis" database in Vercel's marketplace)
+const REDIS_URL = env('REDIS_URL');
+let client;
+async function tcp(cmd) {
+  if (!client) {
+    const c = require('redis').createClient({ url: REDIS_URL, socket: { connectTimeout: 5000, reconnectStrategy: false } });
+    c.on('error', e => { console.error(e.message); client = null; });
+    client = c.connect().then(() => c).catch(e => { client = null; throw e; });
+  }
+  return (await client).sendCommand(cmd.map(String));
+}
+
 async function db(...cmd) {
+  if (!URL_ || !TOKEN) return tcp(cmd);
   const r = await fetch(URL_, { method: 'POST', headers: { Authorization: 'Bearer ' + TOKEN }, body: JSON.stringify(cmd) });
   const j = await r.json();
   if (j.error) throw new Error(j.error);
@@ -110,7 +123,7 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
     if (req.method !== 'POST') fail('Not allowed.', 405);
-    if (!URL_ || !TOKEN) fail('The database is not connected yet.', 503);
+    if (!(URL_ && TOKEN) && !REDIS_URL) fail('The database is not connected yet.', 503);
     const b = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const op = String(b.op);
     if (!Object.prototype.hasOwnProperty.call(ops, op)) fail('Unknown request.');
