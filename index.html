@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Headbop Studio</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#101223;color:#eef;font:16px system-ui,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid #2b2f55}
+header b{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+button,input,select{font:inherit;border-radius:10px;border:1px solid #3a3f6e;background:#1c1f3b;color:#eef;padding:10px 14px}
+input,select{width:100%;margin:6px 0}
+button.main{background:#a50044;border-color:#edbb00}
+iframe{flex:1;border:0;width:100%}
+.over{position:fixed;inset:0;background:rgba(8,9,20,.96);overflow:auto;padding:20px;z-index:2}
+[hidden]{display:none!important}
+.card{max-width:420px;margin:auto}
+.tabs{display:flex;gap:8px}.tabs button{flex:1}
+.tabs button.on{border-color:#edbb00;color:#edbb00}
+.err{color:#ffb4b4;min-height:1.4em}.small{font-size:13px;color:#aab}
+code{display:block;word-break:break-all;user-select:all;background:#0b0c1a;padding:8px;border-radius:8px;margin:4px 0;font-size:13px}
+li{margin:4px 0}
+</style></head><body>
+<header><b id="who">Headbop Studio</b><button id="tipbtn" class="main">Tip me</button><button id="out">Log out</button></header>
+<iframe id="studio" allow="web-share" title="Headbop Studio"></iframe>
+
+<div id="gate" class="over" hidden><form id="form" class="card">
+ <h2>Headbop Studio</h2>
+ <div class="tabs"><button type="button" id="tabUp" class="on">Sign up</button><button type="button" id="tabIn">Log in</button></div>
+ <input id="name" placeholder="Your name" autocomplete="name" maxlength="40">
+ <input id="username" placeholder="Username" autocomplete="username" autocapitalize="none" autocorrect="off" maxlength="20">
+ <input id="password" type="password" placeholder="Password (8+ characters)" autocomplete="new-password">
+ <p class="err" id="err" aria-live="polite"></p>
+ <button class="main" id="go" style="width:100%">Sign up</button>
+ <p class="small">Write your password down, it can’t be reset. We store your name, username and the photos you save.</p>
+</form></div>
+
+<div id="tips" class="over" hidden><div class="card">
+ <button id="close">Close</button>
+ <h2>Tip me 💛</h2>
+ <div id="wallets"></div>
+ <h3>Sent a tip? Get on the board</h3>
+ <form id="tipform"><select id="coin"><option>Bitcoin</option><option>Litecoin</option><option>Solana</option></select>
+ <input id="txid" placeholder="Transaction ID" autocapitalize="none" autocorrect="off">
+ <button class="main">I sent a tip</button><p id="tipmsg" class="small" aria-live="polite"></p></form>
+ <h3>🏆 Top tippers</h3><div id="board"></div>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const WALLETS={Bitcoin:'bc1qzk728tvgkcg4a04mkx0hrz57vs6yadxu4ryagy',Litecoin:'LhffDR4GkCtWyx6Rznu9MRXvAcfFgV3gmp',Solana:'GsBSDfw2MxWPAXWnRQ3jfKVqrH7cVF5tYHSYmVozADaR'};
+let token=null,mode='signup';
+const mem={get(){try{return localStorage.getItem('hb')}catch{return null}},set(v){try{v?localStorage.setItem('hb',v):localStorage.removeItem('hb')}catch{}}};
+async function api(op,data={}){
+  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,op,token})});
+  const j=await r.json().catch(()=>({error:'Server not reachable.'}));
+  if(!r.ok||j.error){if(r.status===401)showGate();throw new Error(j.error||'Server not reachable.')}
+  return j.data;
+}
+function showGate(){token=null;mem.set(null);$('gate').hidden=false;$('tips').hidden=true;$('studio').removeAttribute('src');$('who').textContent='Headbop Studio'}
+function enter(u){$('gate').hidden=true;$('who').textContent='Hi, '+u.name;$('studio').src='studio/index.html'}
+function setMode(m){mode=m;const up=m==='signup';$('name').hidden=!up;$('tabUp').className=up?'on':'';$('tabIn').className=up?'':'on';$('go').textContent=up?'Sign up':'Log in';$('password').autocomplete=up?'new-password':'current-password';$('err').textContent=''}
+$('tabUp').onclick=()=>setMode('signup');$('tabIn').onclick=()=>setMode('login');
+$('form').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;$('err').textContent='';
+  try{const u=await api(mode,{name:$('name').value,username:$('username').value,password:$('password').value});token=u.token;mem.set(token);$('password').value='';enter(u)}
+  catch(x){$('err').textContent=x.message}$('go').disabled=false};
+$('out').onclick=async()=>{try{await api('logout')}catch{}showGate()};
+
+// the studio asks for its saved headbops
+addEventListener('message',async e=>{
+  const f=$('studio').contentWindow,m=e.data;
+  if(e.origin!==location.origin||e.source!==f||!m||m.type!=='hb-request')return;
+  const reply=x=>f.postMessage({type:'hb-reply',id:m.id,...x},location.origin);
+  try{
+    let data;
+    if(m.op==='save')data=await api('save',m.payload);
+    else if(m.op==='delete')data=await api('delete',m.payload);
+    else if(m.op==='list')data=(await Promise.all((await api('ids')).map(id=>api('get',{id})))).filter(Boolean);
+    else return;
+    reply({data});
+  }catch(x){reply({error:x.message})}
+});
+
+for(const [coin,addr] of Object.entries(WALLETS)){
+  const d=document.createElement('div');d.innerHTML='<b></b><code></code><button type="button">Copy</button>';
+  d.querySelector('b').textContent=coin;d.querySelector('code').textContent=addr;
+  d.querySelector('button').onclick=async ev=>{try{await navigator.clipboard.writeText(addr);ev.target.textContent='Copied'}catch{ev.target.textContent='Press and hold the address to copy'}};
+  $('wallets').append(d);
+}
+$('tipbtn').onclick=async()=>{$('tips').hidden=false;$('board').textContent='Loading…';
+  try{const rows=await api('board');$('board').textContent=rows.length?'':'No tips yet. Be the first!';
+    if(rows.length){const ol=document.createElement('ol');for(const r of rows){const li=document.createElement('li');li.textContent=r.username+' · €'+r.eur.toFixed(2);ol.append(li)}$('board').append(ol)}}
+  catch(x){$('board').textContent=x.message}};
+$('close').onclick=()=>$('tips').hidden=true;
+$('tipform').onsubmit=async e=>{e.preventDefault();
+  try{await api('tip',{coin:$('coin').value,txid:$('txid').value});$('txid').value='';$('tipmsg').textContent='Thanks! You’ll show on the board once I check it.'}
+  catch(x){$('tipmsg').textContent=x.message}};
+
+(async()=>{token=mem.get();if(!token)return showGate();try{enter(await api('me'))}catch{showGate()}})();
+</script></body></html>
