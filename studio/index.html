@@ -411,7 +411,7 @@ const pending={};let rid=0;
 addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent)return;const m=e.data;if(!m||m.type!=='hb-reply'||!pending[m.id])return;const[ok,no]=pending[m.id];delete pending[m.id];m.error?no(new Error(m.error)):ok(m.data)});
 const ask=(op,payload)=>new Promise((ok,no)=>{if(parent===window){no(new Error('no account'));return}const id=++rid;pending[id]=[ok,no];parent.postMessage({type:'hb-request',id,op,payload},location.origin);setTimeout(()=>{if(pending[id]){delete pending[id];no(new Error('timeout'))}},30000)});
 $('savebtn').onclick=async()=>{if(!custom)return;try{await ask('save',{photo:custom.photo.toDataURL('image/jpeg',.9),pts:custom.pts,outline:custom.outline});
- $('savebtn').hidden=true;$('status').textContent='Saved to your account.'}catch(e){$('status').textContent='Could not save it. Check your connection and try again.'}};
+ $('savebtn').hidden=true;$('status').textContent='Saved to your account.'}catch(e){$('status').textContent=e.message==='timeout'?'Could not save it. Check your connection and try again.':e.message}};
 function loadSaved(rec){plainBg=false;const i=new Image();i.onload=()=>{const c=mk();c.getContext('2d').drawImage(i,0,0);endEdit();closeLib();custom={photo:c,pts:rec.pts,outline:rec.outline,mask:null};setGreen(true);document.body.classList.add('hasphoto');$('savebtn').hidden=true;playing=true;$('play').textContent='Pause'};i.src=rec.photo}
 function tile(label,src,onTap){const t=document.createElement('button');t.className='tile';const m=document.createElement('canvas');m.width=m.height=200;m.getContext('2d').drawImage(src,0,0,200,200);
  const s=document.createElement('span');s.textContent=label;t.append(m,s);t.onclick=onTap;return t}

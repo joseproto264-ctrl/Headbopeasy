@@ -24,10 +24,11 @@ a.follow{display:block;text-align:center;font-size:23px;font-weight:800;line-hei
 </style></head><body>
 <a class="follow" href="https://www.tiktok.com/@biggiejai0" target="_blank" rel="noopener">Follow @biggiejai0 on TikTok</a>
 <div class="online" hidden></div>
-<header><b id="who">Headbop Studio</b><button id="tipbtn" class="main">Tip me</button><button id="out">Log out</button></header>
-<iframe id="studio" allow="web-share" title="Headbop Studio"></iframe>
+<header><b id="who">Headbop Studio</b><button id="tipbtn" class="main">Tip me</button><button id="out">Sign up / Log in</button></header>
+<iframe id="studio" src="studio/index.html" allow="web-share" title="Headbop Studio"></iframe>
 
 <div id="gate" class="over" hidden><form id="form" class="card">
+ <button type="button" id="gateclose" style="width:100%;margin-bottom:10px">✕ Continue without an account</button>
  <div class="online" hidden></div>
  <a class="follow" href="https://www.tiktok.com/@biggiejai0" target="_blank" rel="noopener">Follow @biggiejai0 on TikTok</a>
  <h2>Headbop Studio</h2>
@@ -45,6 +46,7 @@ a.follow{display:block;text-align:center;font-size:23px;font-weight:800;line-hei
  <h2>Tip me 💛</h2>
  <div id="wallets"></div>
  <h3>Sent a tip? Get on the board</h3>
+ <button type="button" id="tipjoin" class="main" style="width:100%">Sign up to get your name on the board</button>
  <form id="tipform"><select id="coin"><option>Bitcoin</option><option>Litecoin</option><option>Solana</option></select>
  <input id="txid" placeholder="Transaction ID" autocapitalize="none" autocorrect="off">
  <button class="main">I sent a tip</button><p id="tipmsg" class="small" aria-live="polite"></p></form>
@@ -59,17 +61,21 @@ const mem={get(){try{return localStorage.getItem('hb')}catch{return null}},set(v
 async function api(op,data={}){
   const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,op,token})});
   const j=await r.json().catch(()=>({error:'Server not reachable.'}));
-  if(!r.ok||j.error){if(r.status===401)showGate();throw new Error(j.error||'Server not reachable.')}
+  if(!r.ok||j.error){if(r.status===401&&token)signedOut();throw new Error(j.error||'Server not reachable.')}
   return j.data;
 }
-function showGate(){token=null;mem.set(null);$('gate').hidden=false;$('tips').hidden=true;$('studio').removeAttribute('src');$('who').textContent='Headbop Studio'}
-function enter(u){$('gate').hidden=true;$('who').textContent='Hi, '+u.name;$('studio').src='studio/index.html'}
+// the account is optional: only saving and the leaderboard need one. The studio is never reloaded when signing in, so no work is lost.
+function showGate(){$('tips').hidden=true;$('gate').hidden=false;$('err').textContent=''}
+function signedOut(){token=null;mem.set(null);$('who').textContent='Headbop Studio';$('out').textContent='Sign up / Log in';$('tipform').hidden=true;$('tipjoin').hidden=false}
+function enter(u){$('gate').hidden=true;$('who').textContent='Hi, '+u.name;$('out').textContent='Log out';$('tipform').hidden=false;$('tipjoin').hidden=true}
+$('gateclose').onclick=()=>$('gate').hidden=true;$('tipjoin').onclick=showGate;
+signedOut();
 function setMode(m){mode=m;const up=m==='signup';$('name').hidden=!up;$('tabUp').className=up?'on':'';$('tabIn').className=up?'':'on';$('go').textContent=up?'Sign up':'Log in';$('password').autocomplete=up?'new-password':'current-password';$('err').textContent=''}
 $('tabUp').onclick=()=>setMode('signup');$('tabIn').onclick=()=>setMode('login');
 $('form').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;$('err').textContent='';
   try{const u=await api(mode,{name:$('name').value,username:$('username').value,password:$('password').value});token=u.token;mem.set(token);$('password').value='';enter(u)}
   catch(x){$('err').textContent=x.message}$('go').disabled=false};
-$('out').onclick=async()=>{try{await api('logout')}catch{}showGate()};
+$('out').onclick=async()=>{if(!token)return showGate();try{await api('logout')}catch{}signedOut();$('studio').src='studio/index.html'};
 
 // the studio asks for its saved headbops
 addEventListener('message',async e=>{
@@ -78,6 +84,7 @@ addEventListener('message',async e=>{
   const reply=x=>f.postMessage({type:'hb-reply',id:m.id,...x},location.origin);
   try{
     let data;
+    if(!token){if(m.op==='list')return reply({data:[]});showGate();throw new Error('Sign up or log in, then press Save again.')}
     if(m.op==='save')data=await api('save',m.payload);
     else if(m.op==='delete')data=await api('delete',m.payload);
     else if(m.op==='list')data=(await Promise.all((await api('ids')).map(id=>api('get',{id})))).filter(Boolean);
@@ -108,5 +115,5 @@ if(!/^[a-z0-9]{8,32}$/.test(visitor)){visitor=Math.random().toString(36).slice(2
 async function online(){if(document.hidden)return;try{const n=await api('online',{id:visitor});
   for(const el of document.querySelectorAll('.online')){el.textContent='🟢 '+n+(n===1?' person':' people')+' here right now';el.hidden=false}}catch{}}
 online();setInterval(online,30000);document.addEventListener('visibilitychange',online);
-(async()=>{token=mem.get();if(!token)return showGate();try{enter(await api('me'))}catch{showGate()}})();
+(async()=>{token=mem.get();if(!token)return;try{enter(await api('me'))}catch{}})();
 </script></body></html>
